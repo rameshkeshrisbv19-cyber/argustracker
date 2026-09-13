@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" fill="#050505" />
+  <g fill="none" stroke="#00ff41" stroke-width="3">
+    <!-- reticle ring -->
+    <circle cx="32" cy="32" r="18" />
+    <!-- crosshair ticks -->
+    <path d="M32 6v10M32 48v10M6 32h10M48 32h10" />
+  </g>
+  <!-- tracking brackets -->
+  <g fill="none" stroke="#00ff41" stroke-width="2.5" stroke-linecap="square">
+    <path d="M12 20v-8h8" />
+    <path d="M52 20v-8h-8" />
+    <path d="M12 44v8h8" />
+    <path d="M52 44v8h-8" />
+  </g>
+  <!-- pupil -->
+  <circle cx="32" cy="32" r="6" fill="#00ff41" />
+</svg>

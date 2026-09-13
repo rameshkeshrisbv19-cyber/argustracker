@@ -1,0 +1,16 @@
+# Netlify deployment config for Argus Tracker.
+# IMPORTANT: the build command is `npm run build` (NOT `next build` directly).
+# `npm run build` runs `worker:build` first, which compiles the vision engine
+# into src/lib/argus-worker-src.ts — served at /argus-worker by a Next.js route
+# handler, so it is ALWAYS present and always served with the correct MIME type
+# — plus public/argus-worker.js as a static fallback. If the platform instead
+# ran `next build` on its own, that step would be skipped, the worker would have
+# no source, inference would fall back to the main thread, and the
+# laggy/frozen-camera bug would return. The Next.js plugin is required for the
+# /api/* routes and the /argus-worker route to run.
+[build]
+  command = "npm run build"
+  publish = ".next-build"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

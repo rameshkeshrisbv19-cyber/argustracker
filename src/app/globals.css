@@ -1,0 +1,332 @@
+@import "tailwindcss";
+
+@theme {
+  --color-argus-bg: #050505;
+  --color-argus-panel: #070a08;
+  --color-neon: #00ff41;
+  --color-cyber: #00ffff;
+  --color-amber: #ffb300;
+  --color-alert: #ff2d55;
+  --font-mono: var(--font-share-tech), var(--font-jet), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #050505;
+  color: #00ff41;
+  font-family: var(--font-share-tech), var(--font-jet), ui-monospace, monospace;
+  letter-spacing: 0.02em;
+}
+
+::selection {
+  background: #00ff41;
+  color: #050505;
+}
+
+/* ---------- scrollbars ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #00ff4155 #050505;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #00ff4155;
+}
+
+/* ---------- hud primitives ---------- */
+.panel {
+  background: linear-gradient(180deg, rgba(0, 255, 65, 0.045), rgba(0, 0, 0, 0.9));
+  border: 1px solid rgba(0, 255, 65, 0.28);
+  box-shadow: inset 0 0 22px rgba(0, 255, 65, 0.06), 0 0 14px rgba(0, 255, 65, 0.04);
+  position: relative;
+}
+.panel::before,
+.panel::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #00ff41;
+}
+.panel::before {
+  top: -1px;
+  left: -1px;
+  border-right: none;
+  border-bottom: none;
+}
+.panel::after {
+  bottom: -1px;
+  right: -1px;
+  border-left: none;
+  border-top: none;
+}
+
+.panel-title {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: #00ff41;
+  text-shadow: 0 0 8px rgba(0, 255, 65, 0.7);
+}
+
+.glow {
+  text-shadow: 0 0 6px currentColor, 0 0 18px currentColor;
+}
+
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.28) 3px,
+    rgba(0, 0, 0, 0.28) 4px
+  );
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+.vignette::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.82) 100%);
+}
+
+.crt-flicker {
+  animation: flicker 4.2s infinite steps(60);
+}
+@keyframes flicker {
+  0%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.93;
+  }
+  98% {
+    opacity: 0.98;
+  }
+}
+
+.glitch {
+  animation: glitchshift 6s infinite;
+}
+@keyframes glitchshift {
+  0%,
+  92%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    filter: none;
+  }
+  93% {
+    transform: translate3d(-2px, 1px, 0);
+    filter: hue-rotate(20deg);
+  }
+  94% {
+    transform: translate3d(3px, -1px, 0);
+  }
+  95% {
+    transform: translate3d(-1px, 0, 0);
+  }
+}
+
+.sweep {
+  /*
+   * Animating `top` forced a layout + paint pass on every frame of a
+   * permanently-running animation, which is a real cost on a busy main thread.
+   * The band is now a full-height, transform-animated layer: translate
+   * percentages resolve against this element (which is the panel height), so
+   * -12% -> 105% reproduces the original travel exactly, but runs entirely on
+   * the compositor. The visible band stays 90px via background-size.
+   */
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  background-image: linear-gradient(180deg, rgba(0, 255, 65, 0) 0%, rgba(0, 255, 65, 0.09) 60%, rgba(0, 255, 65, 0) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 90px;
+  background-position: 0 0;
+  animation: sweepdown 5.5s linear infinite;
+  pointer-events: none;
+  z-index: 4;
+  will-change: transform;
+}
+@keyframes sweepdown {
+  0% {
+    transform: translate3d(0, -12%, 0);
+  }
+  100% {
+    transform: translate3d(0, 105%, 0);
+  }
+}
+
+.blink {
+  animation: blinker 1.05s step-start infinite;
+}
+@keyframes blinker {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.btn {
+  border: 1px solid rgba(0, 255, 65, 0.45);
+  background: rgba(0, 255, 65, 0.06);
+  color: #00ff41;
+  padding: 6px 12px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  transition: all 0.14s ease;
+  text-transform: uppercase;
+}
+.btn:hover {
+  background: rgba(0, 255, 65, 0.18);
+  box-shadow: 0 0 14px rgba(0, 255, 65, 0.35);
+}
+.btn-cyan {
+  border-color: rgba(0, 255, 255, 0.45);
+  color: #00ffff;
+  background: rgba(0, 255, 255, 0.06);
+}
+.btn-cyan:hover {
+  background: rgba(0, 255, 255, 0.18);
+  box-shadow: 0 0 14px rgba(0, 255, 255, 0.35);
+}
+.btn-amber {
+  border-color: rgba(255, 179, 0, 0.5);
+  color: #ffb300;
+  background: rgba(255, 179, 0, 0.07);
+}
+.btn-red {
+  border-color: rgba(255, 45, 85, 0.6);
+  color: #ff2d55;
+  background: rgba(255, 45, 85, 0.08);
+}
+/* Solid high-contrast green — used for the full-screen START RECORDING control
+   so it reads as the primary "go" action against the dark HUD. */
+.btn-green {
+  border-color: #00ff41;
+  color: #050505;
+  background: #00ff41;
+  font-weight: 700;
+  text-shadow: none;
+}
+.btn-green:hover {
+  background: #4dff7a;
+  border-color: #4dff7a;
+  box-shadow: 0 0 20px rgba(0, 255, 65, 0.6);
+}
+.btn-active {
+  background: rgba(0, 255, 65, 0.28);
+  box-shadow: 0 0 16px rgba(0, 255, 65, 0.45);
+  color: #050505;
+  font-weight: 700;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: rgba(0, 255, 65, 0.25);
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 14px;
+  background: #00ff41;
+  box-shadow: 0 0 10px #00ff41;
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 11px;
+  height: 14px;
+  border: none;
+  background: #00ff41;
+  box-shadow: 0 0 10px #00ff41;
+}
+
+.hud-grid {
+  background-image:
+    linear-gradient(rgba(0, 255, 65, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.06) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+/* ---------- feed video (live optic) ---------- */
+/*
+ * The live optic MUST show the device's full native camera frame — never
+ * cropped. We use object-fit: contain (letterboxed, black bars) so every
+ * device ratio (phone portrait, drone 4:3, webcam 16:9) appears whole, and the
+ * operator sees exactly what is recorded. The HudOverlay is told fit="contain"
+ * so its tracking brackets map to the same letterboxed rect. (We pin this in
+ * CSS rather than only a Tailwind utility so a wrapper/perspective change can
+ * never silently flip it back to cover.)
+ */
+.feed-panel {
+  position: relative;
+}
+/* The feed box must NOT have a green line drawn OUTSIDE the recording.
+   Strip the standard .panel border + corner brackets so nothing sits
+   outside the video (only inside-HUD overlays like the tracking brackets
+   and REC badge remain). */
+.feed-panel,
+.feed-panel.panel {
+  border: none !important;
+  box-shadow: inset 0 0 22px rgba(0, 255, 65, 0.04) !important;
+}
+.feed-panel::before,
+.feed-panel::after,
+.feed-panel.panel::before,
+.feed-panel.panel::after {
+  display: none !important;
+}
+.feed-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* ---------- full-screen recording / single-tile views ---------- */
+.feed-panel:fullscreen {
+  background: #050505;
+  width: 100vw;
+  height: 100vh;
+}
+.feed-panel:fullscreen .feed-video {
+  object-fit: contain;
+}
+
+.argus-tile:fullscreen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+}
+.argus-tile:fullscreen .tile-video {
+  aspect-ratio: auto;
+  flex: 1;
+  height: auto;
+}
+.argus-tile:fullscreen .tile-foot {
+  background: #000;
+}

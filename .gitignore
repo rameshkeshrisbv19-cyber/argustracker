@@ -1,0 +1,47 @@
+# ---- dependencies ----
+/node_modules
+/.pnp
+.pnp.*
+
+# ---- Next.js build output ----
+/.next
+/.next-build
+/out
+/build
+next-env.d.ts
+
+# ---- generated worker bundles ----
+# Created by `npm run worker:build`, which `dev` / `build` / `typecheck` all run
+# automatically. Not committed so the repo stays small; regenerated on install.
+/public/argus-worker.js
+/src/lib/argus-worker-src.ts
+
+# ---- misc ----
+.DS_Store
+*.pem
+*.log
+dev-server.log
+tsc-check.log
+*.tsbuildinfo
+
+# ---- debug logs ----
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ---- env ----
+.env
+.env*.local
+
+# ---- vercel / netlify ----
+.vercel
+.netlify
+
+# ---- local verification artifacts ----
+/probe-shot.png
+/probe-out.json
+
+# ---- assistant workspace data (notes + local test artifacts) ----
+# Kept on disk, but not part of the deployable project.
+/.workbuddy-ai

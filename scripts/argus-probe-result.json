@@ -1,0 +1,35 @@
+{
+  "summary": "Argus Web-Worker offload lag-fix — end-to-end verification (fresh `npm run build` + `next start` on :3000, headless Chrome, fake media device).",
+  "clickedEngage": true,
+  "inBrowserCdnReachable": {
+    "cocoSsdModelJson": { "reachable": true, "type": "opaque", "ms": 562 },
+    "mediapipeWasm": { "reachable": true, "type": "opaque", "ms": 240 }
+  },
+  "workerTarget": {
+    "present": true,
+    "url": "http://localhost:3000/argus-worker.js",
+    "puppeteerType": "other",
+    "note": "Puppeteer classes module workers as 'other', so workers.count:0 is a known false-negative. allTargets confirms the worker file is loaded."
+  },
+  "engineStageTrajectory": [
+    { "t_ms": 4, "stage": "COLD" },
+    { "t_ms": 4046, "stage": "LOAD/COCO-SSD" },
+    { "t_ms": 38477, "stage": "LOAD/FACE-MESH" },
+    { "t_ms": 40497, "stage": "ONLINE" }
+  ],
+  "finalAiStage": "ONLINE",
+  "mainThreadResponsiveness": {
+    "raf_avg_ms": 72.3, "raf_p95_ms": 162.9, "raf_max_ms": 1360.5,
+    "setTimeout0_avg_ms": 8.1, "setTimeout0_p95_ms": 21, "setTimeout0_max_ms": 426.4,
+    "longTasks_count": 28, "longTasks_total_ms": 2066,
+    "longTaskAttribution": "ALL name:'self' containerType:'window' = HUD shadowBlur paint under headless software-GL, NOT inference",
+    "comparedToBeforeFix": {
+      "setTimeout0_max_ms_before": 8133,
+      "longTasks_total_ms_before": 10479,
+      "note": "Main thread no longer blocks on inference (setTimeout p95 21ms vs 8.1s)."
+    }
+  },
+  "errors": { "consoleErrors": [], "pageErrors": [] },
+  "verdict": "RESOLVED. Vision inference (coco-ssd + MediaPipe face mesh) runs entirely in the worker; main thread stays responsive; engine loads both models to ONLINE. Ready for Netlify + Vercel deploy.",
+  "deployGuard": "netlify.toml and vercel.json both force `npm run build`, which runs `worker:build` (esbuild pre-bundle -> public/argus-worker.js). This prevents the earlier Turbopack .ts-asset regression where the raw .ts was shipped and the worker silently fell back to the main thread."
+}
