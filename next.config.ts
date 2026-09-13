@@ -2,10 +2,9 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
-  // Build output is isolated in a dedicated dir so a full `next build` never
-  // has to delete the large default `.next` cache (which trips sandbox
-  // bulk-delete guards during finalization). Harmless and reversible.
-  distDir: ".next-build",
+  // Standard Next.js build output directory (`.next`) — what Vercel and Netlify
+  // expect out of the box. (An earlier revision used a custom distDir purely for
+  // local sandbox reasons; the default is safer for hosting.)
   // Lock the Turbopack workspace root to this project so Next.js stops
   // inferring `C:\Users\rajio` (it finds a stray package-lock.json there)
   // and serving the app from a mismatched root.

@@ -10,7 +10,7 @@
 # /api/* routes and the /argus-worker route to run.
 [build]
   command = "npm run build"
-  publish = ".next-build"
+  publish = ".next"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
