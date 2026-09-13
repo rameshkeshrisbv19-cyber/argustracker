@@ -180,6 +180,8 @@ class ArgusWorkerClient {
       (globalThis as Record<string, unknown>).__argusFaceDelegate = msg.status.faceDelegate ?? null;
       (globalThis as Record<string, unknown>).__argusEngineError = msg.status.error ?? null;
       (globalThis as Record<string, unknown>).__argusFaceReady = msg.status.faceReady ?? null;
+      (globalThis as Record<string, unknown>).__argusBackend = msg.status.backend ?? null;
+      (globalThis as Record<string, unknown>).__argusRenderer = msg.status.renderer ?? null;
       this.statusListeners.forEach((cb) => cb(msg.status));
       return;
     }

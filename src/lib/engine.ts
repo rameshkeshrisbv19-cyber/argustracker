@@ -23,6 +23,41 @@ const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/was
 const FACE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
+/**
+ * Best-effort description of the WebGL renderer. Works both on the main thread
+ * and inside a worker (via OffscreenCanvas). Returns "" when unknown.
+ */
+function webglRendererInfo(): string {
+  try {
+    const canvas =
+      typeof OffscreenCanvas !== "undefined"
+        ? new OffscreenCanvas(1, 1)
+        : typeof document !== "undefined"
+          ? document.createElement("canvas")
+          : null;
+    if (!canvas) return "";
+    const gl = (canvas as HTMLCanvasElement).getContext("webgl") as WebGLRenderingContext | null;
+    if (!gl) return "";
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    return ext
+      ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? "")
+      : String(gl.getParameter(gl.RENDERER) ?? "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * True when WebGL is emulated in software (SwiftShader / llvmpipe / Microsoft
+ * Basic Render Driver). On such machines TF.js's WebGL backend compiles every
+ * kernel shader on the CPU — which is *far* slower to start than the plain CPU
+ * kernels, and no faster per frame — so the CPU backend is the better choice.
+ * This is a very common cause of a "minutes to start, then sluggish" dashboard.
+ */
+function isSoftwareRenderer(info: string): boolean {
+  return /swiftshader|software|llvmpipe|basic render|mesa offscreen/i.test(info);
+}
+
 type Track = {
   id: number;
   kf: KalmanCV;
@@ -57,6 +92,10 @@ export type EngineStatus = {
   faceError?: string;
   /** Which delegate the face landmarker is running on. */
   faceDelegate?: "GPU" | "CPU";
+  /** Which TF.js backend ended up in use ("webgl" / "cpu"). */
+  backend?: string;
+  /** WebGL renderer string, surfaced so a software GPU is visible. */
+  renderer?: string;
 };
 
 export type EngineFrame = {
@@ -106,6 +145,8 @@ export class ArgusEngine {
   private faceFileset: Awaited<ReturnType<typeof vision.FilesetResolver.forVisionTasks>> | null = null;
   /** True once a CPU-delegate rebuild has been attempted. */
   private faceCpuTried = false;
+  /** True when WebGL is software-emulated (see isSoftwareRenderer). */
+  private softwareGl = false;
 
   readonly status: EngineStatus = { stage: "COLD", detectorReady: false, faceReady: false };
 
@@ -133,12 +174,28 @@ export class ArgusEngine {
   async init(onStatus: (s: EngineStatus) => void) {
     this.status.stage = "BOOT/TFJS";
     onStatus({ ...this.status });
-    try {
-      await tf.setBackend("webgl");
-    } catch {
-      await tf.setBackend("cpu");
+
+    // Choose the TF.js backend up front. On a software-emulated GPU the WebGL
+    // backend spends a long time compiling shaders and is no faster per frame,
+    // so the CPU backend starts dramatically sooner.
+    const renderer = webglRendererInfo();
+    this.softwareGl = isSoftwareRenderer(renderer);
+    this.status.renderer = renderer || "unknown";
+    if (this.softwareGl) {
+      try {
+        await tf.setBackend("cpu");
+      } catch {
+        /* keep whatever backend is already registered */
+      }
+    } else {
+      try {
+        await tf.setBackend("webgl");
+      } catch {
+        await tf.setBackend("cpu");
+      }
     }
     await tf.ready();
+    this.status.backend = tf.getBackend();
 
     this.status.stage = "LOAD/COCO-SSD";
     onStatus({ ...this.status });
@@ -192,11 +249,13 @@ export class ArgusEngine {
     for (const base of [WASM_LOCAL, WASM_CDN]) {
       try {
         this.faceFileset = await vision.FilesetResolver.forVisionTasks(base, inWorker);
+        // On a software GPU the MediaPipe GPU delegate is slower to start (and
+        // no faster per frame) than the CPU delegate, so go straight to CPU.
+        const want: "GPU" | "CPU" = this.softwareGl ? "CPU" : "GPU";
         try {
-          this.faceLandmarker = await this.makeFaceLandmarker("GPU");
+          this.faceLandmarker = await this.makeFaceLandmarker(want);
         } catch {
-          // No usable hardware WebGL — fall back to the CPU delegate so faces
-          // still work (slower, but present).
+          // Fall back to the CPU delegate so faces still work.
           this.faceLandmarker = await this.makeFaceLandmarker("CPU");
         }
         this.status.error = undefined;

@@ -11,6 +11,8 @@ const POLL_MS = 2000;
 // Optional: a Y4M file to feed as the fake camera (e.g. a face) so the face
 // pipeline can be exercised headlessly.
 const FACE_VIDEO = process.env.PROBE_FACE_VIDEO || "";
+// PROBE_GPU=1 uses the real GPU instead of forcing SwiftShader software GL.
+const USE_GPU = process.env.PROBE_GPU === "1";
 
 // In-browser CDN reachability — distinguishes a sandbox network block (the
 // headless browser can't fetch the model) from a real code fault. no-cors
@@ -34,10 +36,9 @@ const CDN_CHECKS = [
       "--use-fake-device-for-media-stream",
       "--use-fake-ui-for-media-stream",
       ...(FACE_VIDEO ? [`--use-file-for-fake-video-capture=${FACE_VIDEO}`] : []),
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--ignore-gpu-blocklist",
-      "--enable-unsafe-swiftshader",
+      ...(USE_GPU
+        ? ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]
+        : ["--use-gl=angle", "--use-angle=swiftshader", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]),
     ],
   });
 
@@ -221,6 +222,8 @@ const CDN_CHECKS = [
     faceDelegate: globalThis.__argusFaceDelegate ?? null,
     engineError: globalThis.__argusEngineError ?? null,
     faceReady: globalThis.__argusFaceReady ?? null,
+    backend: globalThis.__argusBackend ?? null,
+    renderer: globalThis.__argusRenderer ?? null,
   }));
 
   // Screenshot the live feed so the drawn HUD (target + FACE box) can be seen.
