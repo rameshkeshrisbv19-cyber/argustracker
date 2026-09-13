@@ -14,6 +14,11 @@ import * as tf from "@tensorflow/tfjs";
 import * as cocoSsd from "@tensorflow-models/coco-ssd";
 import * as vision from "@mediapipe/tasks-vision";
 
+// Self-hosted MediaPipe wasm — copied out of node_modules by `worker:build`
+// (scripts/gen-worker-src.mjs). Serving the ~12 MB wasm from our OWN origin is
+// faster and far more reliable than a third-party CDN, and it gets cached at
+// the hosting edge. The CDN is kept as a fallback in case it is ever missing.
+const WASM_LOCAL = "/mediapipe/wasm";
 const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
 const FACE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
@@ -172,30 +177,36 @@ export class ArgusEngine {
    * tracking still run without them).
    */
   private async loadFaceLandmarker(): Promise<boolean> {
-    try {
-      // MediaPipe's wasm loader injects a classic <script> on the main thread,
-      // but inside a worker it falls back to `import()` because `importScripts`
-      // is illegal in a module worker. The DEFAULT loader it asks for is the
-      // classic, non-module build — which an ESM `import()` cannot execute, so
-      // the landmarker dies with "ModuleFactory not set." In a worker we must
-      // therefore request the ES-module wasm variant
-      // (vision_wasm_module_internal.js), whose `globalThis.ModuleFactory = …`
-      // + `export default` makes `import()` work. This is why the face box
-      // vanished once inference moved off the main thread.
-      const inWorker = typeof document === "undefined";
-      this.faceFileset = await vision.FilesetResolver.forVisionTasks(WASM_CDN, inWorker);
+    // MediaPipe's wasm loader injects a classic <script> on the main thread, but
+    // inside a worker it falls back to `import()` because `importScripts` is
+    // illegal in a module worker. The DEFAULT loader it asks for is the classic,
+    // non-module build — which an ESM `import()` cannot execute, so the
+    // landmarker dies with "ModuleFactory not set." In a worker we must
+    // therefore request the ES-module wasm variant
+    // (vision_wasm_module_internal.js), whose `globalThis.ModuleFactory = …` +
+    // `export default` makes `import()` work.
+    const inWorker = typeof document === "undefined";
+    // Try our own origin first, then the public CDN. `forVisionTasks` only
+    // builds paths, so a missing self-hosted file surfaces at createFromOptions
+    // and we fall through to the CDN.
+    for (const base of [WASM_LOCAL, WASM_CDN]) {
       try {
-        this.faceLandmarker = await this.makeFaceLandmarker("GPU");
-      } catch {
-        // No usable hardware WebGL — fall back to the CPU delegate so faces
-        // still work (slower, but present).
-        this.faceLandmarker = await this.makeFaceLandmarker("CPU");
+        this.faceFileset = await vision.FilesetResolver.forVisionTasks(base, inWorker);
+        try {
+          this.faceLandmarker = await this.makeFaceLandmarker("GPU");
+        } catch {
+          // No usable hardware WebGL — fall back to the CPU delegate so faces
+          // still work (slower, but present).
+          this.faceLandmarker = await this.makeFaceLandmarker("CPU");
+        }
+        this.status.error = undefined;
+        return true;
+      } catch (e) {
+        this.faceLandmarker = null;
+        this.status.error = `FACE-MESH (${base}) FAILED: ${e instanceof Error ? e.message : "unknown"}`;
       }
-      return true;
-    } catch (e) {
-      this.status.error = `FACE-MESH OFFLINE: ${e instanceof Error ? e.message : "unknown"}`;
-      return false;
     }
+    return false;
   }
 
   private ensureCanvas(vw: number, vh: number) {

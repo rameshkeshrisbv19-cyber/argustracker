@@ -15,6 +15,9 @@ next-env.d.ts
 # automatically. Not committed so the repo stays small; regenerated on install.
 /public/argus-worker.js
 /src/lib/argus-worker-src.ts
+/src/lib/argus-worker-version.ts
+# self-hosted MediaPipe wasm (copied out of node_modules by worker:build)
+/public/mediapipe
 
 # ---- misc ----
 .DS_Store
