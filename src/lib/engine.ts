@@ -96,6 +96,8 @@ export type EngineStatus = {
   backend?: string;
   /** WebGL renderer string, surfaced so a software GPU is visible. */
   renderer?: string;
+  /** True when the WebGL renderer looks software-emulated (SwiftShader…). */
+  softwareGl?: boolean;
 };
 
 export type EngineFrame = {
@@ -175,24 +177,21 @@ export class ArgusEngine {
     this.status.stage = "BOOT/TFJS";
     onStatus({ ...this.status });
 
-    // Choose the TF.js backend up front. On a software-emulated GPU the WebGL
-    // backend spends a long time compiling shaders and is no faster per frame,
-    // so the CPU backend starts dramatically sooner.
+    // Record which renderer we are on — useful diagnostics, and it tells us when
+    // Chrome has fallen back to software rendering.
     const renderer = webglRendererInfo();
     this.softwareGl = isSoftwareRenderer(renderer);
     this.status.renderer = renderer || "unknown";
-    if (this.softwareGl) {
-      try {
-        await tf.setBackend("cpu");
-      } catch {
-        /* keep whatever backend is already registered */
-      }
-    } else {
-      try {
-        await tf.setBackend("webgl");
-      } catch {
-        await tf.setBackend("cpu");
-      }
+    this.status.softwareGl = this.softwareGl;
+
+    // Backend choice: ALWAYS prefer WebGL. Measured on a software-GL machine,
+    // TF.js's plain-JS "cpu" backend took ~80 s for a single coco-ssd inference
+    // (~0.3 s on WebGL/SwiftShader) — i.e. unusable — so it is only used when
+    // WebGL cannot initialise at all.
+    try {
+      await tf.setBackend("webgl");
+    } catch {
+      await tf.setBackend("cpu");
     }
     await tf.ready();
     this.status.backend = tf.getBackend();
@@ -249,11 +248,8 @@ export class ArgusEngine {
     for (const base of [WASM_LOCAL, WASM_CDN]) {
       try {
         this.faceFileset = await vision.FilesetResolver.forVisionTasks(base, inWorker);
-        // On a software GPU the MediaPipe GPU delegate is slower to start (and
-        // no faster per frame) than the CPU delegate, so go straight to CPU.
-        const want: "GPU" | "CPU" = this.softwareGl ? "CPU" : "GPU";
         try {
-          this.faceLandmarker = await this.makeFaceLandmarker(want);
+          this.faceLandmarker = await this.makeFaceLandmarker("GPU");
         } catch {
           // Fall back to the CPU delegate so faces still work.
           this.faceLandmarker = await this.makeFaceLandmarker("CPU");

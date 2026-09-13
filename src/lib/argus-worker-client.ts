@@ -182,6 +182,7 @@ class ArgusWorkerClient {
       (globalThis as Record<string, unknown>).__argusFaceReady = msg.status.faceReady ?? null;
       (globalThis as Record<string, unknown>).__argusBackend = msg.status.backend ?? null;
       (globalThis as Record<string, unknown>).__argusRenderer = msg.status.renderer ?? null;
+      (globalThis as Record<string, unknown>).__argusSoftwareGl = msg.status.softwareGl ?? null;
       this.statusListeners.forEach((cb) => cb(msg.status));
       return;
     }
@@ -189,9 +190,12 @@ class ArgusWorkerClient {
     const done = this.inflight;
     this.busy = false;
     this.inflight = null;
-    // Diagnostic: how many targets / faces the last frame produced.
+    // Diagnostic: how many targets / faces the last frame produced, plus the
+    // engine's own timing (so real-world throughput can be reported).
     (globalThis as Record<string, unknown>).__argusTargets = msg.frame?.targets.length ?? 0;
     (globalThis as Record<string, unknown>).__argusFaces = msg.frame?.faces?.length ?? 0;
+    (globalThis as Record<string, unknown>).__argusInferenceMs = msg.frame?.inferenceMs ?? null;
+    (globalThis as Record<string, unknown>).__argusFps = msg.frame?.fps ?? null;
     if (done) done.onResult(msg.camId, msg.frame);
     this.pump();
   }
