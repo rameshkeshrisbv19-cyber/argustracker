@@ -86,6 +86,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     };
   });
 
+  // Preload check: the vision worker should boot on page open, WITHOUT the
+  // operator engaging a camera (so tracking is instant once they do).
+  const engine = await page.evaluate(() => ({
+    mode: globalThis.__argusMode ?? null,
+    badge: (document.body.innerText.match(/\[AI\s+([A-Z/\-]+)\]/) || [])[1] || null,
+  }));
+
   await browser.close();
 
   const pass =
@@ -100,7 +107,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   console.log(
     JSON.stringify(
-      { pass, rail, openedGrid, grid, rosterClicked, roster, pageErrors, consoleErrors },
+      { pass, rail, openedGrid, grid, rosterClicked, roster, engine, pageErrors, consoleErrors },
       null,
       2,
     ),

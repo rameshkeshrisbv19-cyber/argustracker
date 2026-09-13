@@ -29,7 +29,10 @@ export default function MatrixRain({ opacity = 0.12 }: { opacity?: number }) {
     let last = 0;
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
-      if (t - last < 55) return;
+      // This is a 12%-opacity decorative backdrop; ~14fps is indistinguishable
+      // from 18fps but leaves noticeably more main-thread headroom for the
+      // live video, the HUD and inference handoff.
+      if (t - last < 72) return;
       last = t;
       // Don't burn a full-screen repaint on a backgrounded tab.
       if (document.hidden) return;

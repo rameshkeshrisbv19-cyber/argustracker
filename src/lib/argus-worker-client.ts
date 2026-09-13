@@ -167,7 +167,10 @@ class ArgusWorkerClient {
   private onMessage(msg: WorkerOut) {
     if (msg.type === "status") {
       this.currentStatus = msg.status;
-      if (msg.status.stage === "ONLINE" || msg.status.error) this.ready = true;
+      // Frames may flow as soon as the DETECTOR is ready. Tracking must not
+      // wait for the (much heavier) face mesh to finish downloading — that was
+      // the bulk of the "tracking takes minutes to appear" delay.
+      if (msg.status.stage === "ONLINE" || msg.status.error || msg.status.detectorReady) this.ready = true;
       (globalThis as Record<string, unknown>).__argusFaceError = msg.status.faceError ?? null;
       (globalThis as Record<string, unknown>).__argusFaceDelegate = msg.status.faceDelegate ?? null;
       (globalThis as Record<string, unknown>).__argusEngineError = msg.status.error ?? null;

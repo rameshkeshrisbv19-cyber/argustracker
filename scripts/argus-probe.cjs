@@ -164,6 +164,7 @@ const CDN_CHECKS = [
   let lastKey = "";
   let maxTargets = 0;
   let maxFaces = 0;
+  let firstFrameMs = null;
   while (Date.now() - start < RUN_MS) {
     const snap = await page.evaluate(() => ({
       stage: (document.body.innerText.match(/\[AI\s+([A-Z/\-]+)\]/) || [])[1] || "?",
@@ -171,7 +172,10 @@ const CDN_CHECKS = [
       targets: globalThis.__argusTargets ?? null,
       faces: globalThis.__argusFaces ?? null,
     }));
-    if (typeof snap.targets === "number") maxTargets = Math.max(maxTargets, snap.targets);
+    if (typeof snap.targets === "number") {
+      maxTargets = Math.max(maxTargets, snap.targets);
+      if (firstFrameMs === null) firstFrameMs = Date.now() - start;
+    }
     if (typeof snap.faces === "number") maxFaces = Math.max(maxFaces, snap.faces);
     const key = `${snap.stage}|${snap.mode}`;
     if (key !== lastKey) {
@@ -180,7 +184,7 @@ const CDN_CHECKS = [
     }
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
-  const seen = { maxTargets, maxFaces };
+  const seen = { firstFrameMs, maxTargets, maxFaces };
 
   const metrics = await page.evaluate(() => {
     const m = window.__m;

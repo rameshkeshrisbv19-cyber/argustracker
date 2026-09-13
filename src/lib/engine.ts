@@ -137,12 +137,41 @@ export class ArgusEngine {
 
     this.status.stage = "LOAD/COCO-SSD";
     onStatus({ ...this.status });
-    const model = await cocoSsd.load({ base: "lite_mobilenet_v2" });
-    this.detector = model as unknown as ArgusEngine["detector"];
-    this.status.detectorReady = true;
+
+    // Kick off BOTH model loads at once. They are independent downloads, so
+    // running them sequentially used to make the operator wait for the sum of
+    // the two (the face mesh alone is ~13 MB of wasm + model) before ANY
+    // tracking appeared. In parallel it is the slower of the two, and tracking
+    // becomes available the moment the detector is ready — the face mesh keeps
+    // loading in the background.
+    const detectorP = cocoSsd.load({ base: "lite_mobilenet_v2" });
+    const faceP = this.loadFaceLandmarker();
+
+    let model: Awaited<typeof detectorP> | null = null;
+    try {
+      model = await detectorP;
+    } catch (e) {
+      this.status.error = `DETECTOR OFFLINE: ${e instanceof Error ? e.message : "unknown"}`;
+    }
+
+    if (model) {
+      this.detector = model as unknown as ArgusEngine["detector"];
+      this.status.detectorReady = true;
+    }
     this.status.stage = "LOAD/FACE-MESH";
     onStatus({ ...this.status });
 
+    if (await faceP) this.status.faceReady = true;
+    this.status.stage = "ONLINE";
+    onStatus({ ...this.status });
+  }
+
+  /**
+   * Load the MediaPipe face landmarker. Returns true on success; records the
+   * reason in `status.error` on failure (faces are optional — detection and
+   * tracking still run without them).
+   */
+  private async loadFaceLandmarker(): Promise<boolean> {
     try {
       // MediaPipe's wasm loader injects a classic <script> on the main thread,
       // but inside a worker it falls back to `import()` because `importScripts`
@@ -162,12 +191,11 @@ export class ArgusEngine {
         // still work (slower, but present).
         this.faceLandmarker = await this.makeFaceLandmarker("CPU");
       }
-      this.status.faceReady = true;
+      return true;
     } catch (e) {
       this.status.error = `FACE-MESH OFFLINE: ${e instanceof Error ? e.message : "unknown"}`;
+      return false;
     }
-    this.status.stage = "ONLINE";
-    onStatus({ ...this.status });
   }
 
   private ensureCanvas(vw: number, vh: number) {

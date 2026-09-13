@@ -722,6 +722,25 @@ export default function CommandPage() {
     return watchFullscreen(setFsRecOn);
   }, []);
 
+  /* ---------------- warm the vision engine as soon as the page opens ------------- */
+  const engineWarmedRef = useRef(false);
+  useEffect(() => {
+    if (engineWarmedRef.current) return;
+    engineWarmedRef.current = true;
+    // Boot the shared worker and start downloading the detection + face models
+    // the moment the page is up (slightly deferred so the first paint is not
+    // held back). This is what makes tracking appear almost immediately after
+    // the operator engages a camera, instead of waiting minutes for the models.
+    const t = setTimeout(() => {
+      argusWorker.init((s) => {
+        setEngineStage(s.stage);
+        log(`[${ts()}] VISION ENGINE :: ${s.stage}`, "cyan");
+        if (s.error) log(`[${ts()}] ${s.error}`, "amber");
+      });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [log]);
+
   useEffect(() => {
     if (!hasStream) return;
     let timer: ReturnType<typeof setTimeout> | null = null;

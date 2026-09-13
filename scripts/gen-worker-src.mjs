@@ -11,6 +11,7 @@
 // secondary fallback (e.g. a strict CSP that forbids blob: workers).
 import { build } from "esbuild";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
