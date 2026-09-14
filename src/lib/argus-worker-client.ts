@@ -183,6 +183,7 @@ class ArgusWorkerClient {
       (globalThis as Record<string, unknown>).__argusBackend = msg.status.backend ?? null;
       (globalThis as Record<string, unknown>).__argusRenderer = msg.status.renderer ?? null;
       (globalThis as Record<string, unknown>).__argusSoftwareGl = msg.status.softwareGl ?? null;
+      (globalThis as Record<string, unknown>).__argusDetectorSource = msg.status.detectorSource ?? null;
       this.statusListeners.forEach((cb) => cb(msg.status));
       return;
     }

@@ -10,7 +10,7 @@
 // bringing back the "laggy / frozen camera" symptom. Form (1) is kept as a
 // secondary fallback (e.g. a strict CSP that forbids blob: workers).
 import { build } from "esbuild";
-import { writeFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
+import { writeFileSync, readFileSync, mkdirSync, copyFileSync, existsSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,51 @@ if (existsSync(mpSrc)) {
   }
 }
 
+// 4) Self-host the two MODEL files too (coco-ssd ~5 MB + the MediaPipe face
+//    landmarker ~3 MB), so a cold start no longer depends on Google Cloud
+//    Storage — which is slow or blocked in some regions (coco-ssd's own docs
+//    offer `modelUrl` for exactly this). Cached under /public so repeated dev
+//    builds do not re-download; the engine falls back to the CDN if a file is
+//    missing or the build has no network.
+const COCO_CDN = "https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2";
+const FACE_CDN =
+  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+
+async function fetchTo(url, outPath) {
+  try {
+    if (existsSync(outPath) && statSync(outPath).size > 1024) return "cached";
+    const res = await fetch(url, { signal: AbortSignal.timeout(45000) });
+    if (!res.ok) return `http ${res.status}`;
+    const buf = Buffer.from(await res.arrayBuffer());
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, buf);
+    return "ok";
+  } catch (e) {
+    return `error ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+const cocoDir = resolve(root, "public/models/coco-ssd");
+let modelFiles = 0;
+try {
+  if ((await fetchTo(`${COCO_CDN}/model.json`, resolve(cocoDir, "model.json"))) !== "error") {
+    modelFiles++;
+    const manifest = JSON.parse(readFileSync(resolve(cocoDir, "model.json"), "utf8"));
+    for (const group of manifest.weightsManifest ?? []) {
+      for (const p of group.paths ?? []) {
+        if ((await fetchTo(`${COCO_CDN}/${p}`, resolve(cocoDir, p))) !== "error") modelFiles++;
+      }
+    }
+  }
+} catch {
+  /* model.json unreadable — leave it to the CDN fallback */
+}
+if ((await fetchTo(FACE_CDN, resolve(root, "public/models/face_landmarker.task"))) !== "error") {
+  modelFiles++;
+}
+
 console.log(
   `[worker:build] argus-worker.js + argus-worker-src.ts written (${code.length} bytes of worker code)` +
-    (wasmCopied ? `; self-hosted ${wasmCopied} mediapipe wasm file(s)` : "; mediapipe wasm not found (CDN fallback will be used)"),
+    (wasmCopied ? `; self-hosted ${wasmCopied} mediapipe wasm file(s)` : "; mediapipe wasm not found (CDN fallback)") +
+    (modelFiles ? `; self-hosted ${modelFiles} model file(s)` : "; models not self-hosted (CDN fallback)"),
 );

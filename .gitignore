@@ -18,6 +18,8 @@ next-env.d.ts
 /src/lib/argus-worker-version.ts
 # self-hosted MediaPipe wasm (copied out of node_modules by worker:build)
 /public/mediapipe
+# self-hosted model files (fetched by worker:build)
+/public/models
 
 # ---- misc ----
 .DS_Store

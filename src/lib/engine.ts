@@ -22,6 +22,11 @@ const WASM_LOCAL = "/mediapipe/wasm";
 const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
 const FACE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+// Self-hosted model copies (fetched into /public by `worker:build`). A cold
+// start then no longer depends on Google Cloud Storage, which is slow or
+// blocked in some regions. The CDN above/below stays as the fallback.
+const COCO_LOCAL = "/models/coco-ssd/model.json";
+const FACE_MODEL_LOCAL = "/models/face_landmarker.task";
 
 /**
  * Best-effort description of the WebGL renderer. Works both on the main thread
@@ -98,6 +103,8 @@ export type EngineStatus = {
   renderer?: string;
   /** True when the WebGL renderer looks software-emulated (SwiftShader…). */
   softwareGl?: boolean;
+  /** Where the detector weights were loaded from. */
+  detectorSource?: "self-hosted" | "cdn";
 };
 
 export type EngineFrame = {
@@ -149,14 +156,16 @@ export class ArgusEngine {
   private faceCpuTried = false;
   /** True when WebGL is software-emulated (see isSoftwareRenderer). */
   private softwareGl = false;
+  /** Model path the current face landmarker was built from. */
+  private faceModelPath = FACE_MODEL_LOCAL;
 
   readonly status: EngineStatus = { stage: "COLD", detectorReady: false, faceReady: false };
 
-  /** Build the face landmarker on the requested delegate. */
-  private async makeFaceLandmarker(delegate: "GPU" | "CPU") {
+  /** Build the face landmarker on the requested delegate + model path. */
+  private async makeFaceLandmarker(delegate: "GPU" | "CPU", modelPath: string) {
     if (!this.faceFileset) throw new Error("no wasm fileset");
     const fl = await vision.FaceLandmarker.createFromOptions(this.faceFileset, {
-      baseOptions: { modelAssetPath: FACE_MODEL, delegate },
+      baseOptions: { modelAssetPath: modelPath, delegate },
       runningMode: "VIDEO",
       numFaces: 6,
       outputFaceBlendshapes: true,
@@ -205,7 +214,7 @@ export class ArgusEngine {
     // tracking appeared. In parallel it is the slower of the two, and tracking
     // becomes available the moment the detector is ready — the face mesh keeps
     // loading in the background.
-    const detectorP = cocoSsd.load({ base: "lite_mobilenet_v2" });
+    const detectorP = this.loadDetector();
     const faceP = this.loadFaceLandmarker();
 
     let model: Awaited<typeof detectorP> | null = null;
@@ -228,6 +237,22 @@ export class ArgusEngine {
   }
 
   /**
+   * Load the coco-ssd detector, preferring the self-hosted copy over the one on
+   * Google Cloud Storage (slow or blocked in some regions). Falls back to GCP.
+   */
+  private async loadDetector() {
+    const base = { base: "lite_mobilenet_v2" as const };
+    try {
+      const m = await cocoSsd.load({ ...base, modelUrl: COCO_LOCAL });
+      this.status.detectorSource = "self-hosted";
+      return m;
+    } catch {
+      this.status.detectorSource = "cdn";
+      return await cocoSsd.load(base);
+    }
+  }
+
+  /**
    * Load the MediaPipe face landmarker. Returns true on success; records the
    * reason in `status.error` on failure (faces are optional — detection and
    * tracking still run without them).
@@ -242,17 +267,20 @@ export class ArgusEngine {
     // (vision_wasm_module_internal.js), whose `globalThis.ModuleFactory = …` +
     // `export default` makes `import()` work.
     const inWorker = typeof document === "undefined";
-    // Try our own origin first, then the public CDN. `forVisionTasks` only
-    // builds paths, so a missing self-hosted file surfaces at createFromOptions
-    // and we fall through to the CDN.
-    for (const base of [WASM_LOCAL, WASM_CDN]) {
+    // (wasm base, model path) — self-hosted first, then the public CDNs.
+    const attempts: [string, string][] = [
+      [WASM_LOCAL, FACE_MODEL_LOCAL],
+      [WASM_CDN, FACE_MODEL],
+    ];
+    for (const [base, model] of attempts) {
       try {
         this.faceFileset = await vision.FilesetResolver.forVisionTasks(base, inWorker);
+        this.faceModelPath = model;
         try {
-          this.faceLandmarker = await this.makeFaceLandmarker("GPU");
+          this.faceLandmarker = await this.makeFaceLandmarker("GPU", model);
         } catch {
           // Fall back to the CPU delegate so faces still work.
-          this.faceLandmarker = await this.makeFaceLandmarker("CPU");
+          this.faceLandmarker = await this.makeFaceLandmarker("CPU", model);
         }
         this.status.error = undefined;
         return true;
@@ -469,7 +497,7 @@ export class ArgusEngine {
           if (!this.faceCpuTried && this.status.faceDelegate !== "CPU") {
             this.faceCpuTried = true;
             try {
-              this.faceLandmarker = await this.makeFaceLandmarker("CPU");
+              this.faceLandmarker = await this.makeFaceLandmarker("CPU", this.faceModelPath);
               this.status.faceError = `GPU FACE FAILED — SWITCHED TO CPU: ${msg}`;
             } catch {
               /* faces unavailable — detection still runs */

@@ -226,6 +226,8 @@ const CDN_CHECKS = [
     renderer: globalThis.__argusRenderer ?? null,
     inferenceMs: globalThis.__argusInferenceMs ?? null,
     engineFps: globalThis.__argusFps ?? null,
+    detectorSource: globalThis.__argusDetectorSource ?? null,
+    softwareGl: globalThis.__argusSoftwareGl ?? null,
   }));
 
   // Screenshot the live feed so the drawn HUD (target + FACE box) can be seen.
