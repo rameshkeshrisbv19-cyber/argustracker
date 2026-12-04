@@ -64,32 +64,6 @@ static file, then a main-thread engine as a last resort. Both generated files ar
 git-ignored — `dev`, `build` and `typecheck` create them automatically, so a
 fresh clone works with just `npm install && npm run dev`.
 
-## Deploy
-
-Both platforms build with **`npm run build`** (this is required — it runs
-`worker:build` first). Config is committed for both.
-
-### Vercel
-
-1. Push this repo to GitHub (see below).
-2. In Vercel: **Add New → Project → Import** the repo.
-3. Framework preset **Next.js** is auto-detected; leave the build command as
-   `npm run build` (already set in `vercel.json`).
-4. Deploy.
-
-### Netlify
-
-`netlify.toml` is committed (build `npm run build`, publish `.next-build`,
-`@netlify/plugin-nextjs`). Connect the repo and deploy.
-
-### Push to GitHub
-
-```bash
-# from this folder (a git repo is already initialised with a first commit)
-git remote add origin https://github.com/<you>/<repo>.git
-git branch -M main
-git push -u origin main
-```
 
 ## Project layout
 
